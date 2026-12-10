@@ -266,7 +266,6 @@ dependencies = [
  "reqwest",
  "tokio",
  "tokio-stream",
- "tracing",
 ]
 
 [[package]]

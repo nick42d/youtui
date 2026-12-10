@@ -5,7 +5,6 @@ edition = "2024"
 authors = ["nick42d"]
 license = "MIT"
 description = "Wrapper for serde_json that provides nicer errors when crawling through large json files."
-homepage = "https://github.com/nick42d/youtui"
 repository = "https://github.com/nick42d/youtui"
 readme = "README.md"
 
