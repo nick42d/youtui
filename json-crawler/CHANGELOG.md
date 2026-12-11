@@ -6,30 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2](https://github.com/nick42d/youtui/compare/json-crawler/v0.1.1...json-crawler/v0.1.2) - 2026-12-11
+
+### Other
+- fix cargo 1.100 warnings ([#402](https://github.com/nick42d/youtui/pull/402))
 
 ## [0.1.1](https://github.com/nick42d/youtui/compare/json-crawler/v0.1.0...json-crawler/v0.1.1) - 2026-11-07
 
 ### Other
 - Bulk cargo fmt update ([#392](https://github.com/nick42d/youtui/pull/392))
 
-
-
-
 ## [0.0.12](https://github.com/nick42d/youtui/compare/json-crawler/v0.0.11...json-crawler/v0.0.12) - 2026-01-13
 
 ### Other
 - Update non-reqwest deps ([#328](https://github.com/nick42d/youtui/pull/328))
 
-
-
-
 ## [0.0.11](https://github.com/nick42d/youtui/compare/json-crawler/v0.0.10...json-crawler/v0.0.11) - 2025-12-10
 
 ### Other
 - Update edition ([#298](https://github.com/nick42d/youtui/pull/298))
-
-
-
 
 ## [0.0.10](https://github.com/nick42d/youtui/compare/json-crawler/v0.0.9...json-crawler/v0.0.10) - 2025-10-10
 

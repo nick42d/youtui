@@ -8,13 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## [0.1.3](https://github.com/nick42d/youtui/compare/async-callback-manager/v0.1.2...async-callback-manager/v0.1.3) - 2026-12-11
+
+### Other
+- fix cargo 1.100 warnings ([#402](https://github.com/nick42d/youtui/pull/402))
+
 ## [0.1.2](https://github.com/nick42d/youtui/compare/async-callback-manager/v0.1.1...async-callback-manager/v0.1.2) - 2026-11-07
 
 ### Other
 - Bulk cargo fmt update ([#392](https://github.com/nick42d/youtui/pull/392))
-
-
-
 
 ## [0.1.1](https://github.com/nick42d/youtui/compare/async-callback-manager/v0.1.0...async-callback-manager/v0.1.1) - 2026-05-15
 
