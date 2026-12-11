@@ -4,4 +4,6 @@
 global-min-publish-age = "7 days"
 
 [resolver]
-incompatible-publish-age = "deny"
+# In future, this should be a hard error, but for now, that would prevent
+# sequential publish of crates in this repo e.g ytmapi_rs followed by youtui.
+incompatible-publish-age = "allow"
