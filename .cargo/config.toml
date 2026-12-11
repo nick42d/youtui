@@ -1,0 +1,7 @@
+[registry]
+# Use of 7 days is to account for quiet periods like weekends where a supply
+# chain attack may go undetected.
+global-min-publish-age = "7 days"
+
+[resolver]
+incompatible-publish-age = "deny"
