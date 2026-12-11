@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## [0.0.41](https://github.com/nick42d/youtui/compare/youtui/v0.0.40...youtui/v0.0.41) - 2026-12-11
+
+### Fixed
+- correct album art size in footer when using kitty ([#398](https://github.com/nick42d/youtui/pull/398))
+
+### Other
+- fix cargo 1.100 warnings ([#402](https://github.com/nick42d/youtui/pull/402))
+
+
+
+
 ## [0.0.40](https://github.com/nick42d/youtui/compare/youtui/v0.0.39...youtui/v0.0.40) - 2026-11-07
 
 ### Fixed
