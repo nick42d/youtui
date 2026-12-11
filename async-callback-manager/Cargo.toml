@@ -5,14 +5,12 @@ edition = "2024"
 authors = ["nick42d"]
 license = "MIT"
 description = "Library that provides an interface to create and manage asynchronous callbacks in Rust. Dependency of `youtui` music player."
-homepage = "https://github.com/nick42d/youtui"
 repository = "https://github.com/nick42d/youtui"
 readme = "README.md"
 
 [dependencies]
 futures = "0.3.32"
 tokio = { version = "1.52.1", default-features = false, features = ["macros", "rt"] }
-tracing = "0.1.44"
 # For Then combinator
 tokio-stream = "0.1.18"
 
