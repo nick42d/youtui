@@ -110,24 +110,6 @@ impl ParseFromContinuable<GetLibraryArtistSubscriptionsQuery> for Vec<LibraryArt
     }
 }
 
-impl ParseFromContinuable<GetLibraryAlbumsQuery> for Vec<SearchResultAlbum> {
-    fn parse_from_continuable(
-        p: ProcessedResult<GetLibraryAlbumsQuery>,
-    ) -> crate::Result<(Self, Option<ContinuationParams<'static>>)> {
-        let json_crawler: JsonCrawlerOwned = p.into();
-        let grid_renderer =
-            json_crawler.navigate_pointer(concatcp!(SINGLE_COLUMN_TAB, SECTION_LIST_ITEM, GRID))?;
-        parse_library_albums(grid_renderer)
-    }
-    fn parse_continuation(
-        p: ProcessedResult<GetContinuationsQuery<'_, GetLibraryAlbumsQuery>>,
-    ) -> crate::Result<(Self, Option<ContinuationParams<'static>>)> {
-        let json_crawler: JsonCrawlerOwned = p.into();
-        let grid_items = json_crawler.navigate_pointer(GRID_CONTINUATION)?;
-        parse_library_albums(grid_items)
-    }
-}
-
 impl ParseFromContinuable<GetLibrarySongsQuery> for Vec<TableListSong> {
     fn parse_from_continuable(
         p: ProcessedResult<GetLibrarySongsQuery>,
@@ -178,8 +160,9 @@ impl ParseFromContinuable<GetLibraryPlaylistsQuery> for Vec<LibraryPlaylist> {
         let json_crawler = p.into();
         let maybe_grid_renderer = process_library_contents_grid(json_crawler);
         if let Some(grid_renderer) = maybe_grid_renderer {
-            let (playlists_iter, continuation_params) = parse_library_playlists(grid_renderer)?;
-            let playlists = playlists_iter
+            let (maybe_items, continuation_params) =
+                get_grid_renderer_items_and_continuation_params(grid_renderer);
+            let playlists = parse_library_playlists(maybe_items?)?
                 // First result is just a link to create a new playlist.
                 .skip(1)
                 .collect::<Result<_>>()?;
@@ -193,8 +176,17 @@ impl ParseFromContinuable<GetLibraryPlaylistsQuery> for Vec<LibraryPlaylist> {
     ) -> crate::Result<(Self, Option<ContinuationParams<'static>>)> {
         let json_crawler: JsonCrawlerOwned = p.into();
         let grid_renderer = json_crawler.navigate_pointer(GRID_CONTINUATION)?;
-        let (playlists_iter, continuation_params) = parse_library_playlists(grid_renderer)?;
-        Ok((playlists_iter.collect::<Result<_>>()?, continuation_params))
+        let (maybe_items, continuation_params) =
+            get_grid_renderer_items_and_continuation_params(grid_renderer);
+        // Handle case where a continuation contains no items. See https://github.com/nick42d/youtui/issues/389.
+        let Ok(items) = maybe_items else {
+            return Ok((vec![], continuation_params));
+        };
+        let playlists = items
+            .try_into_iter()?
+            .filter_map(|item| parse_content_list_playlist(item).transpose())
+            .collect::<Result<_>>()?;
+        Ok((playlists, continuation_params))
     }
 }
 
@@ -205,8 +197,9 @@ impl ParseFromContinuable<GetLibraryPodcastsQuery> for Vec<LibraryPodcast> {
         let json_crawler: JsonCrawlerOwned = p.into();
         let maybe_grid_renderer = process_library_contents_grid(json_crawler);
         if let Some(grid_renderer) = maybe_grid_renderer {
-            let (podcasts_iter, continuation_params) = parse_library_podcasts(grid_renderer)?;
-            let podcasts = podcasts_iter
+            let (maybe_items, continuation_params) =
+                get_grid_renderer_items_and_continuation_params(grid_renderer);
+            let podcasts = parse_library_podcasts(maybe_items?)?
                 // First result is just a link to create a new podcast.
                 .skip(1)
                 .collect::<Result<_>>()?;
@@ -220,8 +213,40 @@ impl ParseFromContinuable<GetLibraryPodcastsQuery> for Vec<LibraryPodcast> {
     ) -> crate::Result<(Self, Option<ContinuationParams<'static>>)> {
         let json_crawler: JsonCrawlerOwned = p.into();
         let grid_renderer = json_crawler.navigate_pointer(GRID_CONTINUATION)?;
-        let (podcasts_iter, continuation_params) = parse_library_podcasts(grid_renderer)?;
-        Ok((podcasts_iter.collect::<Result<_>>()?, continuation_params))
+        let (maybe_items, continuation_params) =
+            get_grid_renderer_items_and_continuation_params(grid_renderer);
+        // Handle case where a continuation contains no items. See https://github.com/nick42d/youtui/issues/389.
+        let Ok(items) = maybe_items else {
+            return Ok((vec![], continuation_params));
+        };
+        let podcasts = parse_library_podcasts(items)?.collect::<Result<_>>()?;
+        Ok((podcasts, continuation_params))
+    }
+}
+
+impl ParseFromContinuable<GetLibraryAlbumsQuery> for Vec<SearchResultAlbum> {
+    fn parse_from_continuable(
+        p: ProcessedResult<GetLibraryAlbumsQuery>,
+    ) -> crate::Result<(Self, Option<ContinuationParams<'static>>)> {
+        let json_crawler: JsonCrawlerOwned = p.into();
+        let grid_renderer =
+            json_crawler.navigate_pointer(concatcp!(SINGLE_COLUMN_TAB, SECTION_LIST_ITEM, GRID))?;
+        let (items, continuation_params) =
+            get_grid_renderer_items_and_continuation_params(grid_renderer);
+        Ok((parse_library_albums(items?)?, continuation_params))
+    }
+    fn parse_continuation(
+        p: ProcessedResult<GetContinuationsQuery<'_, GetLibraryAlbumsQuery>>,
+    ) -> crate::Result<(Self, Option<ContinuationParams<'static>>)> {
+        let json_crawler: JsonCrawlerOwned = p.into();
+        let grid_renderer = json_crawler.navigate_pointer(GRID_CONTINUATION)?;
+        let (maybe_items, continuation_params) =
+            get_grid_renderer_items_and_continuation_params(grid_renderer);
+        // Handle case where a continuation contains no items. See https://github.com/nick42d/youtui/issues/389.
+        let Ok(items) = maybe_items else {
+            return Ok((vec![], continuation_params));
+        };
+        Ok((parse_library_albums(items)?, continuation_params))
     }
 }
 
@@ -268,17 +293,6 @@ impl ParseFrom<EditSongLibraryStatusQuery<'_>> for Vec<ApiOutcome> {
     }
 }
 
-fn parse_library_albums(
-    mut grid_renderer: JsonCrawlerOwned,
-) -> Result<(Vec<SearchResultAlbum>, Option<ContinuationParams<'static>>)> {
-    let continuation_params = grid_renderer.take_value_pointer(CONTINUATION_PARAMS).ok();
-    let albums = grid_renderer
-        .navigate_pointer("/items")?
-        .try_into_iter()?
-        .map(parse_item_list_album)
-        .collect::<Result<_>>()?;
-    Ok((albums, continuation_params))
-}
 fn parse_library_songs(
     mut music_shelf: JsonCrawlerOwned,
 ) -> Result<(Vec<TableListSong>, Option<ContinuationParams<'static>>)> {
@@ -315,31 +329,38 @@ fn parse_library_artist_subscriptions(
     Ok((subscriptions, continuation_params))
 }
 
-fn parse_library_playlists(
+fn get_grid_renderer_items_and_continuation_params(
     mut grid_renderer: JsonCrawlerOwned,
-) -> Result<(
-    impl Iterator<Item = Result<LibraryPlaylist>>,
+) -> (
+    CrawlerResult<JsonCrawlerOwned>,
     Option<ContinuationParams<'static>>,
-)> {
+) {
     let continuation_params = grid_renderer.take_value_pointer(CONTINUATION_PARAMS).ok();
-    let playlists = grid_renderer
-        .navigate_pointer("/items")?
+    let items = grid_renderer.navigate_pointer("/items");
+    (items, continuation_params)
+}
+fn parse_library_playlists(
+    items: JsonCrawlerOwned,
+) -> Result<impl Iterator<Item = Result<LibraryPlaylist>>> {
+    let library_playlists = items
         .try_into_iter()?
         .filter_map(|item| parse_content_list_playlist(item).transpose());
-    Ok((playlists, continuation_params))
+    Ok(library_playlists)
 }
 fn parse_library_podcasts(
-    mut grid_renderer: impl JsonCrawler,
-) -> Result<(
-    impl Iterator<Item = Result<LibraryPodcast>>,
-    Option<ContinuationParams<'static>>,
-)> {
-    let continuation_params = grid_renderer.take_value_pointer(CONTINUATION_PARAMS).ok();
-    let res = grid_renderer
-        .navigate_pointer("/items")?
+    items: impl JsonCrawler,
+) -> Result<impl Iterator<Item = Result<LibraryPodcast>>> {
+    let library_podcasts = items
         .try_into_iter()?
         .filter_map(|item| parse_content_list_podcast(item).transpose());
-    Ok((res, continuation_params))
+    Ok(library_podcasts)
+}
+fn parse_library_albums(items: JsonCrawlerOwned) -> Result<Vec<SearchResultAlbum>> {
+    let library_albums = items
+        .try_into_iter()?
+        .map(parse_item_list_album)
+        .collect::<Result<_>>()?;
+    Ok(library_albums)
 }
 
 // Consider returning ProcessedLibraryContents
