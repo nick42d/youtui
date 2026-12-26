@@ -15,7 +15,9 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::RwLock;
 use tracing::{error, info};
 use ytmapi_rs::auth::{BrowserToken, OAuthToken};
-use ytmapi_rs::common::{AlbumID, ArtistChannelID, PlaylistID, SearchSuggestion, Thumbnail};
+use ytmapi_rs::common::{
+    AlbumID, ArtistChannelID, PlaylistID, SearchSuggestion, Thumbnail, YoutubeID,
+};
 use ytmapi_rs::parse::{
     AlbumSong, GetAlbum, GetArtistAlbums, ParsedSongAlbum, ParsedSongArtist, PlaylistItem,
     SearchResultArtist, SearchResultPlaylist, SearchResultSong,
@@ -307,7 +309,11 @@ fn get_artist_songs(
                 let api = api.clone();
                 async move {
                     let query = GetAlbumQuery::new(&a_id);
-                    (query_api_with_retry(&api, query).await, a_id)
+                    let mut album = query_api_with_retry(&api, query).await;
+                    if let Ok(album) = &mut album {
+                        use_audio_versions(&api, album).await;
+                    }
+                    (album, a_id)
                 }
             })
             .collect::<FuturesOrdered<_>>();
@@ -351,6 +357,55 @@ fn get_artist_songs(
         send_or_error(tx, GetArtistSongsProgressUpdate::AllSongsSent).await;
     });
     PanickingReceiverStream::new(rx, handle)
+}
+
+/// Album pages can link a track to its music video. The album's audio playlist
+/// links to the album recording instead, so prefer the IDs from there. On any
+/// failure the original IDs are kept.
+async fn use_audio_versions(api: &ConcurrentApi, album: &mut GetAlbum) {
+    let Some(playlist_id) = &album.audio_playlist_id else {
+        return;
+    };
+    // This endpoint requires a browse ID - the playlist ID prefixed by VL.
+    let raw_id = playlist_id.get_raw();
+    let browse_id = if raw_id.starts_with("VL") {
+        raw_id.to_string()
+    } else {
+        format!("VL{raw_id}")
+    };
+    let browse_id = PlaylistID::from_raw(browse_id);
+    let query = ytmapi_rs::query::GetPlaylistTracksQuery::new((&browse_id).into());
+    let items = match query_api_with_retry(api, query).await {
+        Ok(items) => items,
+        Err(e) => {
+            tracing::warn!("Unable to get audio versions for {}: {e}", album.title);
+            return;
+        }
+    };
+    let audio_songs: Vec<_> = items
+        .into_iter()
+        .filter_map(|item| match item {
+            PlaylistItem::Song(song) => Some(song),
+            _ => None,
+        })
+        .collect();
+    for track in &mut album.tracks {
+        let same_title = || audio_songs.iter().filter(|s| s.title == track.title);
+        let audio = same_title()
+            .find(|s| s.track_no == track.track_no)
+            .or_else(|| same_title().find(|s| s.duration == track.duration));
+        if let Some(audio) = audio
+            && audio.video_id != track.video_id
+        {
+            info!(
+                "Using audio version of {}: {} -> {}",
+                track.title,
+                track.video_id.get_raw(),
+                audio.video_id.get_raw()
+            );
+            track.video_id = audio.video_id.clone();
+        }
+    }
 }
 
 pub enum GetPlaylistSongsProgressUpdate {
