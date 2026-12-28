@@ -267,14 +267,14 @@ impl<T: GetWatchPlaylistQueryID> ParseFromContinuable<GetWatchPlaylistQuery<T>>
     }
 }
 
-fn parse_watch_playlist_track(mut item: impl JsonCrawler) -> Result<WatchPlaylistTrack> {
+fn parse_watch_playlist_track<C: JsonCrawler>(mut item: C) -> Result<WatchPlaylistTrack> {
     let video_renderer_paths = [
         "/playlistPanelVideoRenderer",
         "/playlistPanelVideoWrapperRenderer/primaryRenderer/playlistPanelVideoRenderer",
     ];
     item.apply_function_at_paths(
         &video_renderer_paths,
-        parse_watch_playlist_track_from_video_renderer,
+        parse_watch_playlist_track_from_video_renderer::<C>,
     )?
 }
 
